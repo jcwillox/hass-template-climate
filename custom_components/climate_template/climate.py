@@ -583,55 +583,67 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
 
     @callback
     def _update_min_temp(self, temp):
-        if temp not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        if temp not in (None, "", "None", "none", STATE_UNKNOWN, STATE_UNAVAILABLE):
             try:
                 self._attr_min_temp = float(temp)
             except ValueError:
                 _LOGGER.error("Could not parse min temperature from %s", temp)
+        else:
+            self._attr_min_temp = None
 
     @callback
     def _update_max_temp(self, temp):
-        if temp not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        if temp not in (None, "", "None", "none", STATE_UNKNOWN, STATE_UNAVAILABLE):
             try:
                 self._attr_max_temp = float(temp)
             except ValueError:
                 _LOGGER.error("Could not parse max temperature from %s", temp)
+        else:
+            self._attr_max_temp = None
 
     @callback
     def _update_current_temp(self, temp):
-        if temp not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        if temp not in (None, "", "None", "none", STATE_UNKNOWN, STATE_UNAVAILABLE):
             try:
                 self._attr_native_current_temperature = float(temp)
             except ValueError:
                 _LOGGER.error("Could not parse temperature from %s", temp)
+        else:
+            self._attr_native_current_temperature = None
 
     @callback
     def _update_current_humidity(self, humidity):
-        if humidity not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        if humidity not in (None, "", "None", "none", STATE_UNKNOWN, STATE_UNAVAILABLE):
             try:
                 self._attr_current_humidity = int(humidity)
             except ValueError:
                 _LOGGER.error("Could not parse humidity from %s", humidity)
+        else:
+            self._attr_current_humidity = None
 
     @callback
     def _update_min_humidity(self, humidity):
-        if humidity not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        if humidity not in (None, "", "None", "none", STATE_UNKNOWN, STATE_UNAVAILABLE):
             try:
                 self._attr_min_humidity = float(humidity)
             except ValueError:
                 _LOGGER.error("Could not parse min humidity from %s", humidity)
+        else:
+            self._attr_min_humidity = None
 
     @callback
     def _update_max_humidity(self, humidity):
-        if humidity not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        if humidity not in (None, "", "None", "none", STATE_UNKNOWN, STATE_UNAVAILABLE):
             try:
                 self._attr_max_humidity = float(humidity)
             except ValueError:
                 _LOGGER.error("Could not parse max humidity from %s", humidity)
+        else:
+            self._attr_max_humidity = None
 
     @callback
     def _update_target_humidity(self, humidity):
-        if humidity not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        if humidity not in (None, "", "None", "none", STATE_UNKNOWN, STATE_UNAVAILABLE):
             try:
                 new_humidity = float(humidity)
                 if (
@@ -641,10 +653,16 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
                     self.async_write_ha_state()  # Update HA state without triggering an action
             except ValueError:
                 _LOGGER.error("Could not parse target humidity from %s", humidity)
+        else:
+            if (
+                self._attr_target_humidity is not None
+            ):  # Only update if there's a change
+                self._attr_target_humidity = None
+                self.async_write_ha_state()  # Update the HA state without triggering an action
 
     @callback
     def _update_target_temp(self, temp):
-        if temp not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        if temp not in (None, "", "None", "none", STATE_UNKNOWN, STATE_UNAVAILABLE):
             try:
                 # Update the internal state without triggering the set_temperature action
                 new_target_temp = float(temp)
@@ -655,10 +673,16 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
                     self.async_write_ha_state()  # Update the HA state without triggering an action
             except ValueError:
                 _LOGGER.error("Could not parse temperature from %s", temp)
+        else:
+            if (
+                self._attr_native_target_temperature is not None
+            ):  # Only update if there's a change
+                self._attr_native_target_temperature = None
+                self.async_write_ha_state()  # Update the HA state without triggering an action
 
     @callback
     def _update_target_temp_high(self, temp):
-        if temp not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        if temp not in (None, "", "None", "none", STATE_UNKNOWN, STATE_UNAVAILABLE):
             try:
                 # Update the internal state without triggering the set_temperature action
                 new_target_temp_high = float(temp)
@@ -667,10 +691,14 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
                     self.async_write_ha_state()
             except ValueError:
                 _LOGGER.error("Could not parse temperature high from %s", temp)
+        else:
+            if self._attr_native_target_temperature_high is not None:
+                self._attr_native_target_temperature_high = None
+                self.async_write_ha_state()
 
     @callback
     def _update_target_temp_low(self, temp):
-        if temp not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        if temp not in (None, "", "None", "none", STATE_UNKNOWN, STATE_UNAVAILABLE):
             try:
                 # Update the internal state without triggering the set_temperature action
                 new_target_temp_low = float(temp)
@@ -679,6 +707,10 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
                     self.async_write_ha_state()
             except ValueError:
                 _LOGGER.error("Could not parse temperature low from %s", temp)
+        else:
+            if self._attr_native_target_temperature_low is not None:
+                self._attr_native_target_temperature_low = None
+                self.async_write_ha_state()
 
     @callback
     def _update_hvac_mode(self, hvac_mode):
