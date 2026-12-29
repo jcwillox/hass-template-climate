@@ -792,7 +792,7 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
     def native_target_temperature(self):
         """Return the temperature we try to reach."""
         return (
-            self._attr_native_target_temperature_high
+            self._attr_native_target_temperature
             if self._attr_hvac_mode != HVACMode.HEAT_COOL
             else None
         )
