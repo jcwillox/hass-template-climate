@@ -431,7 +431,7 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
             if temperature_high := previous_state.attributes.get(ATTR_TARGET_TEMP_HIGH):
                 self._attr_native_target_temperature_high = float(temperature_high)
             if temperature_low := previous_state.attributes.get(ATTR_TARGET_TEMP_LOW):
-                sself._attr_native_target_temperature_low = float(temperature_low)
+                self._attr_native_target_temperature_low = float(temperature_low)
 
             self._attr_fan_mode = previous_state.attributes.get(ATTR_FAN_MODE, FAN_LOW)
             self._attr_preset_mode = previous_state.attributes.get(
