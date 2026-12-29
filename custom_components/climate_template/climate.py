@@ -23,6 +23,7 @@ from homeassistant.components.climate.const import (
     ATTR_MIN_TEMP,
     ATTR_PRESET_MODE,
     ATTR_SWING_MODE,
+    ATTR_SWING_HORIZONTAL_MODE,
     ATTR_TARGET_TEMP_HIGH,
     ATTR_TARGET_TEMP_LOW,
     DEFAULT_MAX_TEMP,
@@ -95,6 +96,7 @@ CONF_FAN_MODE_LIST = "fan_modes"
 CONF_PRESET_MODE_LIST = "preset_modes"
 CONF_MODE_LIST = "modes"
 CONF_SWING_MODE_LIST = "swing_modes"
+CONF_SWING_HORIZONTAL_MODE_LIST = "swing_horizontal_modes"
 CONF_TEMP_MIN_TEMPLATE = "min_temp_template"
 CONF_TEMP_MIN = "min_temp"
 CONF_TEMP_MAX_TEMPLATE = "max_temp_template"
@@ -114,6 +116,7 @@ CONF_HVAC_MODE_TEMPLATE = "hvac_mode_template"
 CONF_FAN_MODE_TEMPLATE = "fan_mode_template"
 CONF_PRESET_MODE_TEMPLATE = "preset_mode_template"
 CONF_SWING_MODE_TEMPLATE = "swing_mode_template"
+CONF_SWING_HORIZONTAL_MODE_TEMPLATE = "swing_horizontal_mode_template"
 CONF_HVAC_ACTION_TEMPLATE = "hvac_action_template"
 
 CONF_SET_HUMIDITY_ACTION = "set_humidity"
@@ -122,6 +125,7 @@ CONF_SET_HVAC_MODE_ACTION = "set_hvac_mode"
 CONF_SET_FAN_MODE_ACTION = "set_fan_mode"
 CONF_SET_PRESET_MODE_ACTION = "set_preset_mode"
 CONF_SET_SWING_MODE_ACTION = "set_swing_mode"
+CONF_SET_SWING_HORIZONTAL_MODE_ACTION = "set_swing_horizontal_mode"
 
 CONF_CLIMATES = "climates"
 
@@ -131,9 +135,7 @@ DEFAULT_PRECISION = 1.0
 DOMAIN = "climate_template"
 PLATFORMS = ["climate"]
 
-PLATFORM_SCHEMA = cv.PLATFORM_SCHEMA.extend(
-    make_template_entity_common_schema(CLIMATE_DOMAIN, DEFAULT_NAME).schema
-).extend(
+PLATFORM_SCHEMA = cv.PLATFORM_SCHEMA.extend(make_template_entity_common_schema(CLIMATE_DOMAIN, DEFAULT_NAME).schema).extend(
     {
         vol.Optional(CONF_AVAILABILITY_TEMPLATE): cv.template,
         vol.Optional(CONF_ICON_TEMPLATE): cv.template,
@@ -150,6 +152,7 @@ PLATFORM_SCHEMA = cv.PLATFORM_SCHEMA.extend(
         vol.Optional(CONF_FAN_MODE_TEMPLATE): cv.template,
         vol.Optional(CONF_PRESET_MODE_TEMPLATE): cv.template,
         vol.Optional(CONF_SWING_MODE_TEMPLATE): cv.template,
+        vol.Optional(CONF_SWING_HORIZONTAL_MODE_TEMPLATE): cv.template,
         vol.Optional(CONF_HVAC_ACTION_TEMPLATE): cv.template,
         vol.Optional(CONF_SET_HUMIDITY_ACTION): cv.SCRIPT_SCHEMA,
         vol.Optional(CONF_SET_TEMPERATURE_ACTION): cv.SCRIPT_SCHEMA,
@@ -157,6 +160,7 @@ PLATFORM_SCHEMA = cv.PLATFORM_SCHEMA.extend(
         vol.Optional(CONF_SET_FAN_MODE_ACTION): cv.SCRIPT_SCHEMA,
         vol.Optional(CONF_SET_PRESET_MODE_ACTION): cv.SCRIPT_SCHEMA,
         vol.Optional(CONF_SET_SWING_MODE_ACTION): cv.SCRIPT_SCHEMA,
+        vol.Optional(CONF_SET_SWING_HORIZONTAL_MODE_ACTION): cv.SCRIPT_SCHEMA,
         vol.Optional(
             CONF_MODE_LIST,
             default=[
@@ -186,6 +190,9 @@ PLATFORM_SCHEMA = cv.PLATFORM_SCHEMA.extend(
         ): cv.ensure_list,
         vol.Optional(
             CONF_SWING_MODE_LIST, default=[STATE_ON, HVACMode.OFF]
+        ): cv.ensure_list,
+        vol.Optional(
+            CONF_SWING_HORIZONTAL_MODE_LIST, default=[STATE_ON, HVACMode.OFF]
         ): cv.ensure_list,
         vol.Optional(CONF_TEMP_MIN_TEMPLATE): cv.template,
         vol.Optional(CONF_TEMP_MIN, default=DEFAULT_MIN_TEMP): vol.Coerce(float),
@@ -292,11 +299,13 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
         self._attr_fan_modes = config[CONF_FAN_MODE_LIST]
         self._attr_preset_modes = config[CONF_PRESET_MODE_LIST]
         self._attr_swing_modes = config[CONF_SWING_MODE_LIST]
+        self._attr_swing_horizontal_modes = config[CONF_SWING_HORIZONTAL_MODE_LIST]
         # set optimistic default attrs
         self._attr_fan_mode = FAN_LOW
         self._attr_preset_mode = PRESET_COMFORT
         self._attr_hvac_mode = HVACMode.OFF
         self._attr_swing_mode = HVACMode.OFF
+        self._attr_swing_horizontal_mode = HVACMode.OFF
         self._attr_native_target_temperature = DEFAULT_TEMP
         self._attr_native_target_temperature_high = None
         self._attr_native_target_temperature_low = None
@@ -324,6 +333,7 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
         self._fan_mode_template = config.get(CONF_FAN_MODE_TEMPLATE)
         self._preset_mode_template = config.get(CONF_PRESET_MODE_TEMPLATE)
         self._swing_mode_template = config.get(CONF_SWING_MODE_TEMPLATE)
+        self._swing_horizontal_mode_template = config.get(CONF_SWING_HORIZONTAL_MODE_TEMPLATE)
         self._hvac_action_template = config.get(CONF_HVAC_ACTION_TEMPLATE)
 
         # set turn on/off features
@@ -352,6 +362,13 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
                 hass, set_swing_mode_action, self._attr_name, DOMAIN
             )
             self._attr_supported_features |= ClimateEntityFeature.SWING_MODE
+
+        self._set_swing_horizontal_mode_script = None
+        if set_swing_horizontal_mode_action := config.get(CONF_SET_SWING_HORIZONTAL_MODE_ACTION):
+            self._set_swing_horizontal_mode_script = Script(
+                hass, set_swing_horizontal_mode_action, self._attr_name, DOMAIN
+            )
+            self._attr_supported_features |= ClimateEntityFeature.SWING_HORIZONTAL_MODE
 
         self._set_fan_mode_script = None
         if set_fan_mode_action := config.get(CONF_SET_FAN_MODE_ACTION):
@@ -412,7 +429,6 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
                 temperature := previous_state.attributes.get(ATTR_TEMPERATURE)
             ) is not None:
                 self._attr_native_target_temperature = float(temperature)
-
             if temperature_high := previous_state.attributes.get(ATTR_TARGET_TEMP_HIGH):
                 self._attr_native_target_temperature_high = float(temperature_high)
             if temperature_low := previous_state.attributes.get(ATTR_TARGET_TEMP_LOW):
@@ -424,6 +440,9 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
             )
             self._attr_swing_mode = previous_state.attributes.get(
                 ATTR_SWING_MODE, HVACMode.OFF
+            )
+            self._attr_swing_horizontal_mode = previous_state.attributes.get(
+                ATTR_SWING_HORIZONTAL_MODE, HVACMode.OFF
             )
 
             if current_temperature := previous_state.attributes.get(
@@ -568,6 +587,15 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
                 self._swing_mode_template,
                 None,
                 self._update_swing_mode,
+                none_on_template_error=True,
+            )
+
+        if self._swing_horizontal_mode_template:
+            self.add_template_attribute(
+                "_attr_swing_horizontal_mode",
+                self._swing_horizontal_mode_template,
+                None,
+                self._update_swing_horizontal_mode,
                 none_on_template_error=True,
             )
 
@@ -736,6 +764,19 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
             )
 
     @callback
+    def _update_swing_horizontal_mode(self, swing_horizontal_mode):
+        if swing_horizontal_mode in self._attr_swing_horizontal_modes:
+            if self._attr_swing_horizontal_mode != swing_horizontal_mode:  # Only update if there's a change
+                self._attr_swing_horizontal_mode = swing_horizontal_mode
+                self.async_write_ha_state()  # Update HA state without triggering an action
+        elif swing_horizontal_mode not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+            _LOGGER.error(
+                "Received invalid swing horizontal mode: %s. Expected: %s.",
+                swing_horizontal_mode,
+                self._attr_swing_horizontal_modes,
+            )
+
+    @callback
     def _update_hvac_action(self, hvac_action):
         if hvac_action in HVACAction or hvac_action is None:
             if self._attr_hvac_action != hvac_action:  # Only update if there's a change
@@ -790,8 +831,8 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
 
         target_temperature = native_target_temperature
         target_temperature_high = native_target_temperature_high
-        target_temperature_low = native_target_temperature_low
-
+        target_temperature_low = native_target_temperature_low    
+    
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         """Set new operation mode."""
         if self._hvac_mode_template is None:
@@ -844,6 +885,19 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
                 context=self._context,
             )
 
+    async def async_set_swing_horizontal_mode(self, swing_horizontal_mode: str) -> None:
+        """Set new swing horizontal mode."""
+        if self._swing_horizontal_mode_template is None:  # use optimistic mode
+            self._attr_swing_horizontal_mode = swing_horizontal_mode
+            self.async_write_ha_state()
+
+        if self._set_swing_horizontal_mode_script:
+            await self.async_run_script(
+                self._set_swing_horizontal_mode_script,
+                run_variables={ATTR_SWING_HORIZONTAL_MODE: swing_horizontal_mode},
+                context=self._context,
+            )
+
     async def async_set_temperature(self, **kwargs) -> None:
         """Set new target temperature explicitly triggered by user or automation."""
         updated = False
@@ -853,17 +907,10 @@ class TemplateClimate(TemplateEntity, ClimateEntity, RestoreEntity):
             high_temp = kwargs.get(ATTR_TARGET_TEMP_HIGH)
             low_temp = kwargs.get(ATTR_TARGET_TEMP_LOW)
 
-            if (
-                high_temp is not None
-                and high_temp != self._attr_native_target_temperature_high
-            ):
+            if (high_temp is not None and high_temp != self._attr_native_target_temperature_high):
                 self._attr_native_target_temperature_high = high_temp
                 updated = True
-
-            if (
-                low_temp is not None
-                and low_temp != self._attr_native_target_temperature_low
-            ):
+            if (low_temp is not None and low_temp != self._attr_native_target_temperature_low):
                 self._attr_native_target_temperature_low = low_temp
                 updated = True
 
