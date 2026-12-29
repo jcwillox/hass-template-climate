@@ -51,6 +51,7 @@ from homeassistant.components.template.const import (
 from homeassistant.components.template.helpers import (
     async_create_template_tracking_entities,
 )
+
 try:
     from homeassistant.components.template.schemas import (
         make_template_entity_common_schema,
@@ -88,6 +89,7 @@ from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
 _LOGGER = logging.getLogger(__name__)
 
+# Home Assistant 2026.11 renamed the temperature properties to native_*.
 HAS_NATIVE_TEMPERATURE = hasattr(ClimateEntity, "native_temperature_unit")
 
 CONF_FAN_MODE_LIST = "fan_modes"
@@ -133,8 +135,7 @@ DEFAULT_PRECISION = 1.0
 DOMAIN = "climate_template"
 PLATFORMS = ["climate"]
 
-PLATFORM_SCHEMA = cv.PLATFORM_SCHEMA.extend(
-    make_template_entity_common_schema(CLIMATE_DOMAIN, DEFAULT_NAME).schema).extend(
+PLATFORM_SCHEMA = cv.PLATFORM_SCHEMA.extend(make_template_entity_common_schema(CLIMATE_DOMAIN, DEFAULT_NAME).schema).extend(
     {
         vol.Optional(CONF_AVAILABILITY_TEMPLATE): cv.template,
         vol.Optional(CONF_ICON_TEMPLATE): cv.template,
